@@ -44,6 +44,9 @@ let entitiesInFlight: { scope: string; promise: Promise<MetadataRow[]> } | null 
 const attributesInFlight = new Map<string, Promise<MetadataRow[]>>()
 let hits = 0
 let misses = 0
+// Incremented by clearMetadataCache so responses from superseded in-flight
+// requests cannot repopulate the cache after a manual refresh or reconnect.
+let generation = 0
 
 function currentScope(): string {
   return DataverseService.getInstance().getEnvironmentUrl()
@@ -59,6 +62,7 @@ function sortByLogicalName(rows: MetadataRow[]): MetadataRow[] {
 
 /** 清空全部缓存（连接/断开、手动刷新时调用） */
 export function clearMetadataCache(): void {
+  generation += 1
   entitiesEntry = null
   attributeEntries.clear()
   entitiesInFlight = null
@@ -97,13 +101,16 @@ export async function loadEntities(): Promise<CacheResult<MetadataRow[]>> {
   }
 
   misses += 1
+  const gen = generation
   const promise = (async () => {
     const dataverse = DataverseService.getInstance()
     const result = (await dataverse.getWithQuery('/EntityDefinitions', {
       $select: ENTITY_SELECT,
     })) as { value?: MetadataRow[] }
     const rows = sortByLogicalName([...(result.value ?? [])])
-    entitiesEntry = { value: rows, fetchedAt: Date.now(), scope }
+    if (gen === generation && scope === currentScope()) {
+      entitiesEntry = { value: rows, fetchedAt: Date.now(), scope }
+    }
     return rows
   })()
 
@@ -138,6 +145,7 @@ export async function loadAttributes(entityName: string): Promise<CacheResult<Me
   }
 
   misses += 1
+  const gen = generation
   const promise = (async () => {
     const dataverse = DataverseService.getInstance()
     const result = (await dataverse.getWithQuery(
@@ -145,12 +153,14 @@ export async function loadAttributes(entityName: string): Promise<CacheResult<Me
       { $select: ATTRIBUTE_SELECT }
     )) as { value?: MetadataRow[] }
     const rows = sortByLogicalName([...(result.value ?? [])])
-    attributeEntries.delete(key)
-    attributeEntries.set(key, { value: rows, fetchedAt: Date.now(), scope })
-    while (attributeEntries.size > MAX_ATTRIBUTE_ENTITIES) {
-      const oldest = attributeEntries.keys().next()
-      if (oldest.done) break
-      attributeEntries.delete(oldest.value)
+    if (gen === generation && scope === currentScope()) {
+      attributeEntries.delete(key)
+      attributeEntries.set(key, { value: rows, fetchedAt: Date.now(), scope })
+      while (attributeEntries.size > MAX_ATTRIBUTE_ENTITIES) {
+        const oldest = attributeEntries.keys().next()
+        if (oldest.done) break
+        attributeEntries.delete(oldest.value)
+      }
     }
     return rows
   })()
@@ -159,7 +169,9 @@ export async function loadAttributes(entityName: string): Promise<CacheResult<Me
   try {
     return { value: await promise, cached: false }
   } finally {
-    attributesInFlight.delete(key)
+    if (attributesInFlight.get(key) === promise) {
+      attributesInFlight.delete(key)
+    }
   }
 }
 

@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 // ---------- 页面内容 ----------
 
 function RecordAccessCheckerContent() {
-  const { entities, options: entityOptions, loading: entitiesLoading } = useMetadataEntities()
+  const { entities, options: entityOptions, loading: entitiesLoading, error: entitiesError } = useMetadataEntities()
 
   const [entityName, setEntityName] = useState('')
   const [recordId, setRecordId] = useState('')
@@ -108,6 +108,8 @@ function RecordAccessCheckerContent() {
         actions={<Badge variant="success" className="gap-1"><IconWifi className="h-3 w-3" /> Connected</Badge>}
       />
 
+      {entitiesError && <ErrorState message={entitiesError} />}
+
       <Card>
         <CardContent className="pt-6 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -123,6 +125,7 @@ function RecordAccessCheckerContent() {
                 }}
                 options={entityOptions}
                 loading={entitiesLoading}
+                disabled={entitiesLoading || !!entitiesError}
                 placeholder="Select an entity..."
                 triggerClassName="min-w-0"
               />

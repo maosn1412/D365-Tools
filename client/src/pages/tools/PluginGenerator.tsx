@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchSelect } from '@/components/ui/search-select'
 import { IconCopy, IconCheck, IconPlugin } from '@/components/ui/icons'
+import { ErrorState } from '@/components/ui/state-display'
 import { useMetadataEntities } from '@/hooks/useMetadata'
 
 type PipelineStage = 'PreValidation' | 'PreOperation' | 'PostOperation'
@@ -25,7 +26,7 @@ export function PluginGenerator() {
   const [copied, setCopied] = useState(false)
 
   // Connection-aware entity dropdown (plain input when not connected)
-  const { connected, options: entityOptions, loading: entitiesLoading } = useMetadataEntities()
+  const { connected, options: entityOptions, loading: entitiesLoading, error: entitiesError } = useMetadataEntities()
 
   const generatedCode = useMemo(() => {
     const stageEnum = stage === 'PreValidation' ? '10' : stage === 'PreOperation' ? '20' : '40'
@@ -181,6 +182,8 @@ using Microsoft.Xrm.Sdk.Query;`
         description="Generate D365 Plugin boilerplate code (IPlugin interface implementation)."
       />
 
+      {entitiesError && <ErrorState message={entitiesError} />}
+
       <div className="grid grid-cols-[360px_1fr] gap-6">
         {/* Config */}
         <div className="space-y-4">
@@ -205,6 +208,7 @@ using Microsoft.Xrm.Sdk.Query;`
                     onChange={setEntity}
                     options={entityOptions}
                     loading={entitiesLoading}
+                    disabled={entitiesLoading || !!entitiesError}
                     placeholder="Select an entity..."
                     panelPlaceholder="Search entities..."
                     triggerClassName="h-10"

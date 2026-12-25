@@ -54,6 +54,15 @@ test('result columns union avoids losing null columns', () => {
     'record-key union filter (skips @odata/_lookup internal keys, dedupes)')
 })
 
+test('entity switching invalidates in-flight result fetches', () => {
+  assertIncludes(src, 'const fetchSeqRef = useRef(0)', 'fetch sequence ref')
+  assertIncludes(src, 'const seq = ++fetchSeqRef.current', 'fetch takes a sequence')
+  assertIncludes(src, 'if (seq !== fetchSeqRef.current) return', 'late fetch responses dropped')
+  assertIncludes(src, 'fetchSeqRef.current += 1', 'entity change invalidates in-flight fetches')
+  assertIncludes(src, 'setFetching(false)', 'entity change unpins the spinner')
+  assertIncludes(src, 'onChange={handleEntityChange}', 'entity picker uses the invalidating handler')
+})
+
 if (isMain(import.meta.url)) {
   const { failed } = await suite.run()
   process.exitCode = failed > 0 ? 1 : 0

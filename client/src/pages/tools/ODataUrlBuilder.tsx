@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { ErrorState } from '@/components/ui/state-display'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchSelect, MultiSearchSelect, type SearchSelectOption } from '@/components/ui/search-select'
 import { IconCopy, IconCheck, IconPlus, IconTrash, IconLink, IconWifi } from '@/components/ui/icons'
@@ -62,7 +63,7 @@ export function ODataUrlBuilder() {
   const [copied, setCopied] = useState(false)
 
   // Connection-aware metadata
-  const { entities, loading: entitiesLoading } = useMetadataEntities()
+  const { entities, loading: entitiesLoading, error: entitiesError } = useMetadataEntities()
 
   // Auto-fill base URL from the connected environment
   useEffect(() => {
@@ -76,7 +77,7 @@ export function ODataUrlBuilder() {
     [entities, entityName]
   )
   const logicalName = selectedEntity?.LogicalName || ''
-  const { options: attributeOptions, loading: attrsLoading } = useEntityAttributes(connected ? logicalName : '')
+  const { options: attributeOptions, loading: attrsLoading, error: attributesError } = useEntityAttributes(connected ? logicalName : '')
 
   // Entity dropdown options keyed by EntitySetName (OData URLs use set names)
   const entitySetOptions: SearchSelectOption[] = useMemo(
@@ -174,6 +175,10 @@ export function ODataUrlBuilder() {
         actions={connected ? <Badge variant="success" className="gap-1"><IconWifi className="h-3 w-3" /> Connected</Badge> : undefined}
       />
 
+      {(entitiesError || attributesError) && (
+        <ErrorState message={entitiesError || attributesError || ''} />
+      )}
+
       <div className="grid grid-cols-2 gap-6">
         {/* Builder */}
         <div className="space-y-4">
@@ -227,6 +232,7 @@ export function ODataUrlBuilder() {
                         onChange={handleEntityChange}
                         options={entitySetOptions}
                         loading={entitiesLoading}
+                        disabled={entitiesLoading || !!entitiesError}
                         placeholder="Select an entity set..."
                         panelPlaceholder="Search entity sets..."
                         triggerClassName="h-10"

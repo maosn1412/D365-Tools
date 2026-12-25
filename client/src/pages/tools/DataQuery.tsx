@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { ConnectionGuard } from '@/components/connection/ConnectionGuard'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -48,6 +48,9 @@ function DataQueryContent() {
   const [error, setError] = useState<string | null>(null)
   const [totalCount, setTotalCount] = useState<number | null>(null)
   const [nextLink, setNextLink] = useState<string | null>(null)
+
+  // 查询取号：切换实体后，在途响应不得覆盖当前页面
+  const querySeq = useRef(0)
 
   // Metadata for dropdowns
   const [entities, setEntities] = useState<EntityMetadataItem[]>([])
@@ -119,11 +122,19 @@ function DataQueryContent() {
   const selectedFieldsList = selectFields.split(',').map(f => f.trim()).filter(Boolean)
 
   const handleEntityChange = (logicalName: string) => {
+    querySeq.current += 1
     setEntityName(logicalName)
     // Selected fields/order belong to the previous entity - reset them
     setSelectFields('')
     setOrderByField('')
     setOrderByDesc(false)
+    // Results belong to the previous entity too; drop them and unpin the spinner
+    setResults([])
+    setColumns([])
+    setNextLink(null)
+    setTotalCount(null)
+    setError(null)
+    setLoading(false)
   }
 
   const executeQuery = async () => {
@@ -131,6 +142,7 @@ function DataQueryContent() {
     const entitySetName = target?.EntitySetName
     if (entitiesLoading || entitiesError || !entitySetName) return
 
+    const seq = ++querySeq.current
     setLoading(true)
     setError(null)
     try {
@@ -146,6 +158,7 @@ function DataQueryContent() {
         throw new Error(errData.error || 'Query failed')
       }
       const data = await res.json()
+      if (seq !== querySeq.current) return
       const records = data.value || []
       setResults(records)
       setNextLink(data['@odata.nextLink'] || null)
@@ -172,16 +185,18 @@ function DataQueryContent() {
       })
       setColumns(cols)
     } catch (e) {
+      if (seq !== querySeq.current) return
       setError(e instanceof Error ? e.message : 'Query failed')
       setResults([])
       setColumns([])
     } finally {
-      setLoading(false)
+      if (seq === querySeq.current) setLoading(false)
     }
   }
 
   const loadNextPage = async () => {
     if (!nextLink) return
+    const seq = ++querySeq.current
     setLoading(true)
     try {
       // nextLink is a full URL from Dataverse, we need to proxy it
@@ -191,13 +206,15 @@ function DataQueryContent() {
       const res = await fetch(`/api/dataverse${path}${qs}`)
       if (!res.ok) throw new Error('Failed to load next page')
       const data = await res.json()
+      if (seq !== querySeq.current) return
       const records = data.value || []
       setResults(prev => [...prev, ...records])
       setNextLink(data['@odata.nextLink'] || null)
     } catch (e) {
+      if (seq !== querySeq.current) return
       setError(e instanceof Error ? e.message : 'Failed to load next page')
     } finally {
-      setLoading(false)
+      if (seq === querySeq.current) setLoading(false)
     }
   }
 

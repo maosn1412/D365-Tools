@@ -63,7 +63,7 @@ export interface AttributeMetadataItem {
   AttributeType?: number
 }
 
-export async function fetchMetadataEntities(limit = 2000): Promise<EntityMetadataItem[]> {
+export async function fetchMetadataEntities(limit = 5000): Promise<EntityMetadataItem[]> {
   const res = await fetch(`${API_BASE}/dataverse/metadata/entities?limit=${limit}`)
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { error?: string }

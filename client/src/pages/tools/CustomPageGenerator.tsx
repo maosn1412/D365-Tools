@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchSelect } from '@/components/ui/search-select'
 import { IconCopy, IconCheck, IconPageLayout } from '@/components/ui/icons'
+import { ErrorState } from '@/components/ui/state-display'
 import { useMetadataEntities } from '@/hooks/useMetadata'
 
 type PageType = 'list' | 'form' | 'dashboard'
@@ -25,7 +26,7 @@ export function CustomPageGenerator() {
   const [activeTab, setActiveTab] = useState('powerfx')
 
   // Connection-aware entity dropdown (plain input when not connected)
-  const { connected, options: entityOptions, loading: entitiesLoading } = useMetadataEntities()
+  const { connected, options: entityOptions, loading: entitiesLoading, error: entitiesError } = useMetadataEntities()
 
   const fullPageName = `${publisherPrefix}_${pageName}`
 
@@ -225,6 +226,8 @@ ClearCollect(
         description="Generate D365 Custom Page configuration and Power Fx formula templates."
       />
 
+      {entitiesError && <ErrorState message={entitiesError} />}
+
       <div className="grid grid-cols-[340px_1fr] gap-6">
         {/* Config */}
         <Card>
@@ -248,6 +251,7 @@ ClearCollect(
                   onChange={setEntityName}
                   options={entityOptions}
                   loading={entitiesLoading}
+                  disabled={entitiesLoading || !!entitiesError}
                   placeholder="Select an entity..."
                   panelPlaceholder="Search entities..."
                   triggerClassName="h-10"

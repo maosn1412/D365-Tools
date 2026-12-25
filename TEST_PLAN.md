@@ -2088,6 +2088,31 @@ node tests/tools/21-metadata-cache.test.mjs
 
 结论：BUG-2026-007 已关闭；原先全量中的 1 项产品失败不再复现。剩余失败均为上游环境阻塞，需稳定网络后重跑全量确认。
 
+### 9.2.6 R1–R5 残留修复复验（2026-11-29）
+
+修复范围：R1 服务端缓存代际守卫与 in-flight 身份安全清理；R2 MetadataViewer 全局刷新重拉当前字段；R3 8 个元数据页面展示错误；R4 前端实体上限提升到 5000；R5 DataQuery / FetchXmlBuilder 查询结果竞态。R6（OData 路径参数校验）按用户决定暂缓。
+
+|范围|结果|结论|
+|-|-|-|
+|`pnpm build`|退出码 0|通过|
+|tools/21 元数据缓存契约|13/13|通过；新增代际守卫、刷新重拉字段、limit=5000 断言|
+|tools/18 新工具回归|27/27|通过；新增 8 页错误态与 DataQuery 竞态断言|
+|tools/12 FetchXML 契约|7/7|通过；新增切换实体作废在途查询断言|
+|全量 `node tests/run-all.mjs`（首次，后端未启动）|117 passed / 31 failed / 58 skipped；其中 product failures 4、environment blocked 27|4 项产品失败全部来自 17-scaffold，原因是后端未启动（fetch failed + 依赖文件 ENOENT），非代码回归|
+|17-scaffold 单跑（后端启动后）|12/12|通过；确认上述 4 项为环境前置缺失|
+|00-health 单跑（后端启动后）|2/2|通过|
+|全量 `node tests/run-all.mjs`（沙箱，2026-11-30）|205 passed / 1 failed / 0 skipped；product failures 0、environment blocked 1（08 Web Resources publish 上游 timeout）|通过；R1–R5 变更未引入产品回归|
+|连接类 API 套件（沙箱）|00–16 连接套件全部执行通过（01 connection 8/8、02 metadata 4/4、04 data 6/6、06 optionset 4/4、07 business rule 4/4、09–16 权限/审计系列均全绿）；仅 08 的 publish 被上游 60s timeout 阻塞|通过；沙箱偶发 ECONNRESET 重试不影响结论|
+|模块影响门禁|直接修改 11/26 工具页，间接受影响 12/26，未达到 14/26 阈值|不新建全量测试文档；按“受影响模块回归 + 全量自动化”执行|
+|间接受影响页|RecordSharingAuditor 及共享缓存/刷新链路由 tools/18、tools/21 源码契约覆盖|通过|
+|R1 在途清空（沙箱）|实体请求在途时 `DELETE /metadata/cache`；在途请求返回 `X-Cache: MISS`，随后统计 `entities.cached=false`|通过；旧响应未回写缓存|
+|R2 全局刷新（沙箱浏览器）|选择 contact 后刷新：出现 `DELETE /cache`、entities 新请求、contact attributes 新请求；标题保持 `Attributes: contact`|通过；刷新完整重拉当前字段|
+|R3 错误注入（沙箱浏览器）|阻断 metadata 请求后，RecordAccessChecker、ODataUrlBuilder、SecurityRoleViewer 显示注入错误 ErrorState|通过；其余 5 页由 tools/18 源码契约覆盖|
+|R4 实体上限（沙箱浏览器）|Data Query 实体请求为 `GET /metadata/entities?limit=5000`，状态 200|通过|
+|R5 在途切换（沙箱浏览器）|Data Query 与 FetchXML Builder 均延迟 4s 响应，查询在途时切换实体；旧响应返回后结果区 0 条陈旧记录，按钮未卡 loading|通过|
+
+结论：R1–R5 在可连接沙箱完成真实时序复验，全量自动化 205/206 通过（唯一失败为上游 publish timeout，env-blocked 非产品缺陷）；构建、源码契约、连接类 API 与浏览器关键路径均通过。R6（OData 路径参数校验）与 >5000 实体截断仍为已知待办。
+
 ### 9.3 本轮用例执行记录
 
 |用例编号|执行日期|执行人|环境（脱敏）|结果（通过/失败/阻塞/不适用/flake复验通过）|缺陷编号|备注|
@@ -2123,6 +2148,7 @@ node tests/tools/21-metadata-cache.test.mjs
 |MC-26|2026-11-20|WorkBuddy|沙箱 A|部分通过|-|缺 fetchXml=400；未知实体被上游 TLS 阻断|
 |MC-27|2026-11-20|WorkBuddy|沙箱 A|未执行|-|未执行 DataQuery 异常注入与 Network 计数|
 |MC-28|2026-11-20|WorkBuddy|沙箱 A|不适用|-|当前为公有云域名，无中国云环境；业务结果隔离未完整执行|
+|R1R5-REG|2026-11-30|WorkBuddy|沙箱 B|通过|-|全量 205 passed / 1 env-blocked / 0 product；R1–R5 真实时序与浏览器关键路径均通过（见 9.2.6）|
 
 ### 9.4 本轮缺陷记录
 

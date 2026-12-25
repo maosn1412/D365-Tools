@@ -127,6 +127,8 @@ export function FetchXmlBuilder() {
   const metadataEpoch = useMetadataRefreshStore(s => s.epoch)
   const linkAttrsEpochRef = useRef(metadataEpoch)
   const linkAttrsSeqRef = useRef(0)
+  // 查询取号：切换实体后，在途响应不得覆盖当前页面
+  const fetchSeqRef = useRef(0)
   useEffect(() => {
     if (!connected) {
       setEntities([])
@@ -287,12 +289,24 @@ export function FetchXmlBuilder() {
     setShowImport(false)
   }
 
+  const handleEntityChange = (value: string) => {
+    fetchSeqRef.current += 1
+    // Results belong to the previous entity; drop them and unpin the spinner
+    setResults([])
+    setResultColumns([])
+    setFetchError(null)
+    setFetching(false)
+    setEntityName(value)
+  }
+
   const handleFetchData = async () => {
+    const seq = ++fetchSeqRef.current
     setFetching(true)
     setFetchError(null)
     try {
       const target = entities.find(e => e.LogicalName === entityName.trim())
       const data = await executeFetchXml(fetchXml, target?.EntitySetName)
+      if (seq !== fetchSeqRef.current) return
       const records = (data.value || []) as Record<string, unknown>[]
       setResults(records)
       // Columns: selected fields first (kept visible even when null in every record,
@@ -316,11 +330,12 @@ export function FetchXmlBuilder() {
       })
       setResultColumns(cols)
     } catch (e) {
+      if (seq !== fetchSeqRef.current) return
       setFetchError(e instanceof Error ? e.message : 'Failed to fetch data')
       setResults([])
       setResultColumns([])
     } finally {
-      setFetching(false)
+      if (seq === fetchSeqRef.current) setFetching(false)
     }
   }
 
@@ -388,7 +403,7 @@ export function FetchXmlBuilder() {
                   {connected ? (
                     <SearchSelect
                       value={entityName}
-                      onChange={setEntityName}
+                      onChange={handleEntityChange}
                       options={entityOptions}
                       loading={entitiesLoading}
                       placeholder="Select entity..."
@@ -396,7 +411,7 @@ export function FetchXmlBuilder() {
                       triggerClassName="h-9"
                     />
                   ) : (
-                    <Input placeholder="e.g., account" value={entityName} onChange={(e) => setEntityName(e.target.value)} />
+                    <Input placeholder="e.g., account" value={entityName} onChange={(e) => handleEntityChange(e.target.value)} />
                   )}
                 </div>
                 <div className="space-y-2">

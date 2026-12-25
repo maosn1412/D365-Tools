@@ -451,3 +451,32 @@ D365 CRM 开发工具网站，为 D365 CRM 开发人员提供快捷开发工具�
 - 代码：`optionset.ts` 已知实体字段为空改为 503 + `retryable:true`；`OptionSetViewer.tsx` 错误态增加 Retry 按钮并触发重新请求
 - 验证：build 通过；06-optionset 4/4；浏览器第一次 503 显示错误/Retry，点击后第二次请求成功显示 industrycode
 - 文档：`TEST_PLAN.md` 9.2.5/9.6 与 `TEST_RESULTS.md` 4.3 已同步
+
+### [2026-11-29] 复核其它工具提交的五缺陷修复与元数据缓存现状
+- 结论：`5f347c7` 中五缺陷均已落地；`6cff275` 已修 MetadataViewer 切换竞态与 optionset 空结果；当前源码 `pnpm build` 通过，tools/15、18、21 共 41 项静态契约通过
+- 复核发现待确认项（未改源码）：服务端缓存清理不失效在途请求，迟到响应可回写旧元数据；MetadataViewer 全局刷新只重拉实体列表、不重拉当前字段；8 个 hook 页面仍未消费元数据 error；前端实体上限 2000，实体更多时选择器截断；DataQuery/FetchXML 查询结果存在切换实体竞态；OData 路径参数未校验
+- 产出：`PROJECT_LOG.md`（本条）；未修改源码/测试/文档，等待用户选择修复范围
+
+### [2026-11-29] 实施 R1–R5 残留修复并通过离线门禁
+- 代码：`server/src/services/metadataCache.ts` 增加 generation 守卫与 in-flight 身份安全删除；`MetadataViewer.tsx` 用 `selectedEntityRef` 在全局刷新后重拉当前字段；`DataQuery.tsx` / `FetchXmlBuilder.tsx` 增加查询序号、切换实体清空结果并复位 loading/fetching；8 个工具页接入 `ErrorState` 并禁用失败态实体选择；`api.ts` 实体上限改为 5000
+- 测试：tools/21 13/13、tools/18 27/27、tools/12 7/7；`pnpm build` 通过
+- 全量：后端未启动时 117 passed / 31 failed（product 4 均为 17-scaffold 前置缺失，env-blocked 27）；启动后端后 17-scaffold 12/12、00-health 2/2；连接类套件仍因无凭据阻塞
+- 影响门禁：直接改 11/26、间接受影响 12/26，低于 14/26 全量文档阈值；未新建全量测试文档
+- 待办：浏览器时序复验（R1 迟到回写、R2 刷新字段、R3 错误注入、R4 Network、R5 在途切换）需可连接沙箱；R6 与 >5000 实体保持暂缓
+- 文档：`TEST_PLAN.md` 9.2.6
+
+### [2026-11-29] 询问是否提供测试环境
+- 结论：R1–R5 的离线门禁已通过；剩余验证（R1 迟到回写、R2 刷新字段、R3 错误注入、R4 Network limit、R5 在途切换、12 页暖缓存矩阵、连接类 API 套件）必须依赖可连接沙箱，需用户提供环境
+- 环境要求：环境 URL + 只读测试账号/应用凭据（EntityDefinitions 与 account/contact 读取权限）；凭据仅放入被忽略的 `tests/config.local.mjs`，不粘贴到聊天或文档；不执行写操作
+- 产出：无代码/文档改动，仅本日志
+
+### [2026-11-30] 沙箱环境完成 R1–R5 真实时序复验
+- 全量：`node tests/run-all.mjs` 205 passed / 1 failed / 0 skipped；product failures 0，唯一失败为 08 Web Resources publish 上游 60s timeout（environment blocked）
+- 连接类套件：00–16 全部执行通过（含 connection、metadata、data/fetchxml、optionset、business rule、权限/审计系列）
+- R1：实体请求在途时清空缓存，在途请求返回 `X-Cache: MISS`，随后统计 `entities.cached=false`，旧响应未回写
+- R2：选择 contact 后全局刷新，出现 DELETE + entities + contact attributes 新请求，字段标题保持 contact
+- R3：注入 metadata 500 后 RecordAccessChecker / ODataUrlBuilder / SecurityRoleViewer 显示 ErrorState；其余 5 页由源码契约覆盖
+- R4：Data Query 实体请求 `limit=5000` 返回 200
+- R5：Data Query 与 FetchXML Builder 延迟 4s，在途切换实体后 0 条陈旧结果，按钮未卡 loading
+- 清理：已清空浏览器 `d365_connection` / `d365_saved_connections`，关闭测试标签页与本地前后端进程；未对沙箱执行写操作，无脚手架残留
+- 文档：`TEST_PLAN.md` 9.2.6 与 9.3 已更新；R6 与 >5000 实体截断保留待办

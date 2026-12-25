@@ -44,9 +44,14 @@ function MetadataContent() {
   // 实体列表和字段列表分别取号，迟到响应不得覆盖最新选择
   const entitiesRequestSeq = useRef(0)
   const attributesRequestSeq = useRef(0)
+  // 全局刷新后需要重拉当前选中实体的字段，但不能把 selectedEntity 放进 effect 依赖
+  const selectedEntityRef = useRef<EntityInfo | null>(null)
 
   useEffect(() => {
     loadEntities()
+    if (selectedEntityRef.current) {
+      void loadAttributes(selectedEntityRef.current)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metadataEpoch])
 
@@ -74,6 +79,7 @@ function MetadataContent() {
 
   const loadAttributes = async (entity: EntityInfo) => {
     const seq = ++attributesRequestSeq.current
+    selectedEntityRef.current = entity
     setSelectedEntity(entity)
     const cached = readCachedAttributes(entity.LogicalName)
     if (cached) {

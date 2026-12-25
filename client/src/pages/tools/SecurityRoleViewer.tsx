@@ -63,7 +63,7 @@ function DepthBadge({ depth }: { depth: number | undefined }) {
 // ---------- 页面内容 ----------
 
 function SecurityRoleViewerContent() {
-  const { options: entityOptions, loading: entitiesLoading } = useMetadataEntities()
+  const { options: entityOptions, loading: entitiesLoading, error: entitiesError } = useMetadataEntities()
   const [entityName, setEntityName] = useState('')
   const [matrix, setMatrix] = useState<MatrixResponse | null>(null)
   const [loading, setLoading] = useState(false)
@@ -108,6 +108,8 @@ function SecurityRoleViewerContent() {
         actions={<Badge variant="success" className="gap-1"><IconWifi className="h-3 w-3" /> Connected</Badge>}
       />
 
+      {entitiesError && <ErrorState message={entitiesError} />}
+
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-wrap items-end gap-4">
@@ -118,6 +120,7 @@ function SecurityRoleViewerContent() {
                 onChange={setEntityName}
                 options={entityOptions}
                 loading={entitiesLoading}
+                disabled={entitiesLoading || !!entitiesError}
                 placeholder="Select an entity..."
                 triggerClassName="min-w-0"
               />

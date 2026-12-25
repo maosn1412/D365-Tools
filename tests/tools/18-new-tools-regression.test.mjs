@@ -25,6 +25,17 @@ const dataQuery = await readProjectFile('client/src/pages/tools/DataQuery.tsx')
 const sharingAuditor = await readProjectFile('client/src/pages/tools/RecordSharingAuditor.tsx')
 const searchSelect = await readProjectFile('client/src/components/ui/search-select.tsx')
 
+const metadataErrorPages = {
+  BusinessRuleInspector: await readProjectFile('client/src/pages/tools/BusinessRuleInspector.tsx'),
+  CustomPageGenerator: await readProjectFile('client/src/pages/tools/CustomPageGenerator.tsx'),
+  PluginGenerator: await readProjectFile('client/src/pages/tools/PluginGenerator.tsx'),
+  FieldSecurityViewer: await readProjectFile('client/src/pages/tools/FieldSecurityViewer.tsx'),
+  ODataUrlBuilder: await readProjectFile('client/src/pages/tools/ODataUrlBuilder.tsx'),
+  OptionSetViewer: await readProjectFile('client/src/pages/tools/OptionSetViewer.tsx'),
+  RecordAccessChecker: await readProjectFile('client/src/pages/tools/RecordAccessChecker.tsx'),
+  SecurityRoleViewer: await readProjectFile('client/src/pages/tools/SecurityRoleViewer.tsx'),
+}
+
 // =====================================================================
 // B1. 新工具源码契约
 // =====================================================================
@@ -269,6 +280,37 @@ test('DataQuery requires metadata EntitySetName and never falls back to LogicalN
   assertIncludes(dataQuery, 'disabled={loading || entitiesLoading || !!entitiesError', 'query button disabled guard')
   assertIncludes(dataQuery, '{entitiesLoading && (', 'metadata loading state')
   assertIncludes(dataQuery, 'Loading entity metadata...', 'metadata loading text')
+})
+
+test('DataQuery guards against stale results after entity switches', () => {
+  assertIncludes(dataQuery, 'const querySeq = useRef(0)', 'query sequence ref')
+  assertIncludes(dataQuery, 'const seq = ++querySeq.current', 'query takes a sequence')
+  assertIncludes(dataQuery, 'if (seq !== querySeq.current) return', 'late query responses dropped')
+  assertIncludes(dataQuery, 'querySeq.current += 1', 'entity change invalidates in-flight queries')
+  assertIncludes(dataQuery, 'setNextLink(null)', 'entity change clears paging state')
+  assertIncludes(dataQuery, 'if (seq === querySeq.current) setLoading(false)', 'only the latest query ends loading')
+})
+
+test('metadata error state is surfaced on all eight metadata-driven tool pages', () => {
+  const standard = [
+    'BusinessRuleInspector',
+    'CustomPageGenerator',
+    'PluginGenerator',
+    'FieldSecurityViewer',
+    'OptionSetViewer',
+    'RecordAccessChecker',
+    'SecurityRoleViewer',
+  ]
+  for (const name of standard) {
+    const src = metadataErrorPages[name]
+    assertIncludes(src, 'error: entitiesError', `${name} reads the metadata error`)
+    assertIncludes(src, '{entitiesError && <ErrorState message={entitiesError} />}', `${name} renders the metadata error`)
+  }
+
+  const odata = metadataErrorPages.ODataUrlBuilder
+  assertIncludes(odata, 'error: entitiesError', 'ODataUrlBuilder reads the entity metadata error')
+  assertIncludes(odata, 'error: attributesError', 'ODataUrlBuilder reads the attribute metadata error')
+  assertIncludes(odata, 'entitiesError || attributesError', 'ODataUrlBuilder surfaces both metadata errors')
 })
 
 test('AsyncSearchSelect exposes failures, retry, and stale-request guards', () => {

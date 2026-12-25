@@ -83,6 +83,14 @@ test('MetadataViewer drops late entity and attribute responses', () => {
   assert(!metadataViewer.includes('setAttributes(await loadEntityAttributeMetadata('), 'attributes must not be assigned before the guard')
 })
 
+test('MetadataViewer reloads selected attributes after a global refresh', () => {
+  assertIncludes(metadataViewer, 'const selectedEntityRef = useRef<EntityInfo | null>(null)', 'selected entity ref')
+  assertIncludes(metadataViewer, 'selectedEntityRef.current = entity', 'ref kept in sync with the selection')
+  assertIncludes(metadataViewer, 'if (selectedEntityRef.current)', 'refresh checks for a current selection')
+  assertIncludes(metadataViewer, 'void loadAttributes(selectedEntityRef.current)', 'refresh reloads the selected attributes')
+  assertIncludes(metadataViewer, '}, [metadataEpoch])', 'refresh effect stays keyed only on the epoch')
+})
+
 test('FetchXmlBuilder refetches link-entity attributes after metadata refresh', () => {
   assertIncludes(fetchXml, 'const linkAttrsEpochRef = useRef(metadataEpoch)', 'link-entity epoch baseline')
   assertIncludes(fetchXml, 'const linkAttrsSeqRef = useRef(0)', 'link-entity request sequence')
@@ -122,6 +130,18 @@ test('server caches the full entity list once, with hit/miss reporting', () => {
   assertIncludes(metadataRoute, "metadataRouter.delete('/cache'", 'manual clear endpoint')
   assert(!metadataRoute.includes("getWithQuery('/EntityDefinitions'"), 'route must not hit Dataverse directly')
   assertIncludes(dvService, 'getEnvironmentUrl()', 'environment scope getter')
+})
+
+test('server cache generation guards superseded in-flight writes', () => {
+  assertIncludes(serverCache, 'let generation = 0', 'generation counter')
+  assertIncludes(serverCache, 'generation += 1', 'clear bumps the generation')
+  assertIncludes(serverCache, 'const gen = generation', 'requests capture the generation')
+  assertIncludes(serverCache, 'gen === generation && scope === currentScope()', 'stale responses cannot write the cache')
+  assertIncludes(serverCache, 'attributesInFlight.get(key) === promise', 'identity-safe in-flight cleanup')
+})
+
+test('entity fetch requests the server-side cap', () => {
+  assertIncludes(api, 'fetchMetadataEntities(limit = 5000)', 'client limit matches the server cap')
 })
 
 test('connection lifecycle and FetchXML fallback use the cache', () => {

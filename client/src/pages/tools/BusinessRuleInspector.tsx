@@ -172,7 +172,7 @@ function RuleDetailsPanel({ workflowId }: { workflowId: string }) {
 // ---------- 页面内容 ----------
 
 function BusinessRuleInspectorContent() {
-  const { options: entityOptions, loading: entitiesLoading } = useMetadataEntities()
+  const { options: entityOptions, loading: entitiesLoading, error: entitiesError } = useMetadataEntities()
   const [entityName, setEntityName] = useState('')
   const [rules, setRules] = useState<BusinessRule[]>([])
   const [loading, setLoading] = useState(false)
@@ -227,12 +227,15 @@ function BusinessRuleInspectorContent() {
               onChange={setEntityName}
               options={entityOptions}
               loading={entitiesLoading}
+              disabled={entitiesLoading || !!entitiesError}
               placeholder="Select an entity..."
               triggerClassName="min-w-0"
             />
           </div>
         </CardContent>
       </Card>
+
+      {entitiesError && <ErrorState message={entitiesError} />}
 
       {!entityName ? (
         <Card>

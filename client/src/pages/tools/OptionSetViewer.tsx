@@ -336,7 +336,7 @@ function GlobalOptionSetsTab() {
 // ---------- Entity Option Sets 页签 ----------
 
 function EntityOptionSetsTab() {
-  const { options: entityOptions, loading: entitiesLoading } = useMetadataEntities()
+  const { options: entityOptions, loading: entitiesLoading, error: entitiesError } = useMetadataEntities()
   const [entityName, setEntityName] = useState('')
   const [fields, setFields] = useState<EntityOptionSetField[]>([])
   const [loading, setLoading] = useState(false)
@@ -385,12 +385,15 @@ function EntityOptionSetsTab() {
               onChange={setEntityName}
               options={entityOptions}
               loading={entitiesLoading}
+              disabled={entitiesLoading || !!entitiesError}
               placeholder="Select an entity..."
               triggerClassName="min-w-0"
             />
           </div>
         </CardContent>
       </Card>
+
+      {entitiesError && <ErrorState message={entitiesError} />}
 
       {!entityName ? (
         <Card>

@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils'
 // ---------- 页面内容 ----------
 
 function FieldSecurityViewerContent() {
-  const { options: entityOptions, loading: entitiesLoading } = useMetadataEntities()
+  const { options: entityOptions, loading: entitiesLoading, error: entitiesError } = useMetadataEntities()
 
   // Profiles 状态
   const [profiles, setProfiles] = useState<FieldSecurityProfile[] | null>(null)
@@ -409,6 +409,7 @@ function FieldSecurityViewerContent() {
                   onChange={setEntityName}
                   options={entityOptions}
                   loading={entitiesLoading}
+                  disabled={entitiesLoading || !!entitiesError}
                   placeholder="Select an entity..."
                   triggerClassName="min-w-0"
                 />
@@ -417,6 +418,7 @@ function FieldSecurityViewerContent() {
           </Card>
 
           <div className="mt-4">
+            {entitiesError && <ErrorState message={entitiesError} />}
             {!entityName ? (
               <Card>
                 <CardContent>
